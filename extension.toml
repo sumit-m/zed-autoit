@@ -22,3 +22,9 @@ commit = "f421a68daaffaa25d89b34c66d7b97bf49b9d845"
 [language_servers.autoit-lsp]
 name = "AutoIt LSP"
 language = "AutoIt"
+
+# Debug adapter (DAP): built from the sibling `autoit-dap` repo — an adapter
+# that drives AutoIt3.exe via an injected in-process agent (reverse-engineered,
+# AutoIt EULA permits RE). src/lib.rs resolves the binary and config.
+[debug_adapters.AutoIt]
+schema_path = "debug_adapter_schemas/AutoIt.json"

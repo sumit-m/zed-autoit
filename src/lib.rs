@@ -30,10 +30,11 @@ use std::fs;
 
 use zed_extension_api::{
     self as zed,
-    serde_json::Value,
+    serde_json::{json, Value},
     settings::LspSettings,
-    Architecture, DownloadedFileType, GithubReleaseOptions, LanguageServerId,
-    LanguageServerInstallationStatus, Os, Result,
+    Architecture, DebugAdapterBinary, DebugConfig, DebugRequest, DebugScenario, DebugTaskDefinition,
+    DownloadedFileType, GithubReleaseOptions, LanguageServerId, LanguageServerInstallationStatus,
+    Os, Result, StartDebuggingRequestArguments, StartDebuggingRequestArgumentsRequest, Worktree,
 };
 
 /// GitHub repo to pull autoit-lsp releases from. The CI workflow over there
@@ -43,6 +44,15 @@ const LSP_REPO: &str = "sumit-m/autoit-lsp";
 
 /// Name of the binary Zed should launch. Also the name we look for on PATH.
 const LSP_BINARY_NAME: &str = "autoit-lsp";
+
+/// DAP adapter name — must match `[debug_adapters.AutoIt]` in extension.toml
+/// and the `adapter` field users put in their debug configuration.
+const DAP_ADAPTER_NAME: &str = "AutoIt";
+
+/// The debug-adapter executable. Resolved on PATH (dev / power users); the
+/// injected agent DLL (`autoit_dbg_agent.dll`) must sit beside it. GitHub-release
+/// auto-download lands once the first `autoit-dap` release is cut.
+const DAP_BINARY_NAME: &str = "autoit-dap";
 
 struct AutoItExtension {
     /// Cached binary path from the last successful resolution. `None` until
@@ -219,6 +229,29 @@ impl AutoItExtension {
         );
         Ok(binary_path)
     }
+
+    /// Resolve the `autoit-dap` debug-adapter executable: an explicit
+    /// user-provided path, else `$PATH`. (GitHub-release auto-download will be
+    /// added with the first `autoit-dap` release, mirroring the LSP path.)
+    fn dap_binary_path(
+        &self,
+        user_path: Option<String>,
+        worktree: &Worktree,
+    ) -> Result<String> {
+        if let Some(p) = user_path {
+            return Ok(p);
+        }
+        worktree
+            .which(DAP_BINARY_NAME)
+            .or_else(|| worktree.which(&format!("{DAP_BINARY_NAME}.exe")))
+            .ok_or_else(|| {
+                format!(
+                    "`{DAP_BINARY_NAME}` not found on PATH. Build it (`cargo build --release` \
+                     in the autoit-dap workspace) and put `{DAP_BINARY_NAME}.exe` together with \
+                     `autoit_dbg_agent.dll` on your PATH (e.g. in ~/.cargo/bin)."
+                )
+            })
+    }
 }
 
 /// Remove sibling `autoit-lsp-*` directories that don't match the current
@@ -288,6 +321,70 @@ impl zed::Extension for AutoItExtension {
         // `workspace/didChangeConfiguration` push. The LSP parses the same
         // shape from either delivery channel.
         Ok(LspSettings::for_worktree(server_id.as_ref(), worktree)?.settings)
+    }
+
+    fn get_dap_binary(
+        &mut self,
+        adapter_name: String,
+        config: DebugTaskDefinition,
+        user_provided_debug_adapter_path: Option<String>,
+        worktree: &Worktree,
+    ) -> Result<DebugAdapterBinary> {
+        if adapter_name != DAP_ADAPTER_NAME {
+            return Err(format!("unknown debug adapter: {adapter_name}"));
+        }
+        let command = self.dap_binary_path(user_provided_debug_adapter_path, worktree)?;
+        Ok(DebugAdapterBinary {
+            command: Some(command),
+            arguments: vec![],
+            envs: vec![],
+            cwd: None,
+            // stdio transport (no TCP).
+            connection: None,
+            request_args: StartDebuggingRequestArguments {
+                // The user's config JSON becomes the DAP `launch` arguments.
+                configuration: config.config,
+                request: StartDebuggingRequestArgumentsRequest::Launch,
+            },
+        })
+    }
+
+    fn dap_request_kind(
+        &mut self,
+        adapter_name: String,
+        _config: Value,
+    ) -> Result<StartDebuggingRequestArgumentsRequest> {
+        if adapter_name != DAP_ADAPTER_NAME {
+            return Err(format!("unknown debug adapter: {adapter_name}"));
+        }
+        // v1 is launch-only (attach lands later).
+        Ok(StartDebuggingRequestArgumentsRequest::Launch)
+    }
+
+    fn dap_config_to_scenario(&mut self, config: DebugConfig) -> Result<DebugScenario> {
+        let launch = match config.request {
+            DebugRequest::Launch(l) => l,
+            DebugRequest::Attach(_) => {
+                return Err("AutoIt debugging is launch-only in v1 (attach not yet supported).".into())
+            }
+        };
+        let mut cfg = json!({
+            "program": launch.program,
+            "args": launch.args,
+        });
+        if let Some(cwd) = launch.cwd.filter(|c| !c.is_empty()) {
+            cfg["cwd"] = json!(cwd);
+        }
+        if let Some(soe) = config.stop_on_entry {
+            cfg["stopOnEntry"] = json!(soe);
+        }
+        Ok(DebugScenario {
+            label: config.label,
+            adapter: config.adapter,
+            build: None,
+            config: cfg.to_string(),
+            tcp_connection: None,
+        })
     }
 }
 
