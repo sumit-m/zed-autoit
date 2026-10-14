@@ -211,15 +211,12 @@ impl AutoItExtension {
             ));
         }
 
-        // On Unix the binary needs the executable bit (archives extract
-        // with the permission set from the original tarball, but Zed's
-        // sandbox normalises it to 644 — this re-sets +x).
-        let (os, _) = zed::current_platform();
-        if !matches!(os, Os::Windows) {
-            zed::make_file_executable(&binary_path).map_err(|e| {
-                format!("failed to mark {binary_path} executable: {e}")
-            })?;
-        }
+        // Archives extract with the permission from the original tarball, but
+        // Zed's sandbox normalises it to 644 — re-set +x. Safe on all
+        // platforms (a no-op on Windows), so no OS guard is needed.
+        zed::make_file_executable(&binary_path).map_err(|e| {
+            format!("failed to mark {binary_path} executable: {e}")
+        })?;
 
         self.cached_binary_path = Some(binary_path.clone());
         cleanup_orphan_versions(&version_dir);
