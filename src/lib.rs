@@ -34,7 +34,8 @@ use zed_extension_api::{
     settings::LspSettings,
     Architecture, DebugAdapterBinary, DebugConfig, DebugRequest, DebugScenario, DebugTaskDefinition,
     DownloadedFileType, GithubReleaseOptions, LanguageServerId, LanguageServerInstallationStatus,
-    Os, Result, StartDebuggingRequestArguments, StartDebuggingRequestArgumentsRequest, Worktree,
+    Os, Result, StartDebuggingRequestArguments, StartDebuggingRequestArgumentsRequest, TaskTemplate,
+    Worktree,
 };
 
 /// GitHub repo to pull autoit-lsp releases from. The CI workflow over there
@@ -48,6 +49,24 @@ const LSP_BINARY_NAME: &str = "autoit-lsp";
 /// DAP adapter name — must match `[debug_adapters.AutoIt]` in extension.toml
 /// and the `adapter` field users put in their debug configuration.
 const DAP_ADAPTER_NAME: &str = "AutoIt";
+
+/// DAP locator name — must match `[debug_locators.AutoIt]` in extension.toml.
+const DAP_LOCATOR_NAME: &str = "AutoIt";
+
+/// Label prefixes of the two tasks in `languages/autoit/tasks.json` the locator
+/// reuses as seeds (the locator API yields one debug scenario per task, so each
+/// variant needs its own seed). The seed's own command is irrelevant — the
+/// launch config is built from scratch — so which task maps to which scenario
+/// is chosen only to control order: Zed lists debug scenarios in their seed
+/// tasks' sort order, which for these two equal-variable Language tasks is the
+/// label. "Check" sorts before "Run", so the "Check" seed carries the plain
+/// debug scenario (listed on top) and "Run" carries the break-on-entry one.
+/// Renaming either task's label stops its debug entry from appearing.
+const RUN_TASK_LABEL_PREFIX: &str = "AutoIt: Run ";
+const CHECK_TASK_LABEL_PREFIX: &str = "AutoIt: Check ";
+/// Suffix on the Check task's label ("AutoIt: Check <file> (Au3Check)") to trim
+/// so the scenario label shows the bare filename.
+const CHECK_TASK_LABEL_SUFFIX: &str = " (Au3Check)";
 
 /// The debug-adapter executable. Resolved on PATH (dev / power users); the
 /// injected agent DLL (`autoit_dbg_agent.dll`) must sit beside it. GitHub-release
@@ -380,6 +399,68 @@ impl zed::Extension for AutoItExtension {
             adapter: config.adapter,
             build: None,
             config: cfg.to_string(),
+            tcp_connection: None,
+        })
+    }
+
+    /// Turn AutoIt tasks into one-click debug scenarios, so `.au3` files show
+    /// debug entries in the new-process modal without any `.zed/debug.json`:
+    /// the "Check" task → "AutoIt: Debug <file>", the "Run" task → the same but
+    /// with `stopOnEntry` ("AutoIt: Debug <file> (break on first line)"). The
+    /// seed→scenario mapping is inverted from intuition on purpose, to order the
+    /// two entries (see the seed-prefix constants above). AutoIt is interpreted
+    /// — there is no build artifact to locate — so we return the full launch
+    /// config here with `build: None`, which tells Zed to skip the second phase
+    /// (`run_dap_locator`). `build_task.label` is the task template (so it still
+    /// reads `$ZED_FILENAME`); `resolved_label` has the real filename
+    /// substituted in, so that's what we parse for the label. Any other task
+    /// (compile / kill / launch Au3Info / …) returns `None`.
+    fn dap_locator_create_scenario(
+        &mut self,
+        locator_name: String,
+        build_task: TaskTemplate,
+        resolved_label: String,
+        debug_adapter_name: String,
+    ) -> Option<DebugScenario> {
+        if locator_name != DAP_LOCATOR_NAME || debug_adapter_name != DAP_ADAPTER_NAME {
+            return None;
+        }
+        let (stop_on_entry, file) = if build_task.label.starts_with(CHECK_TASK_LABEL_PREFIX) {
+            // Plain debug. "AutoIt: Check foo.au3 (Au3Check)" -> "foo.au3".
+            let after_prefix = resolved_label
+                .strip_prefix(CHECK_TASK_LABEL_PREFIX)
+                .unwrap_or(resolved_label.as_str());
+            let file = after_prefix
+                .strip_suffix(CHECK_TASK_LABEL_SUFFIX)
+                .unwrap_or(after_prefix);
+            (false, file)
+        } else if build_task.label.starts_with(RUN_TASK_LABEL_PREFIX) {
+            // Break on first line. "AutoIt: Run foo.au3" -> "foo.au3".
+            let file = resolved_label
+                .strip_prefix(RUN_TASK_LABEL_PREFIX)
+                .unwrap_or(resolved_label.as_str());
+            (true, file)
+        } else {
+            return None;
+        };
+        // Mirror `.zed/debug.json`: launch the active file in its directory.
+        // Zed substitutes `$ZED_FILE` / `$ZED_DIRNAME` before handing the
+        // config to the adapter.
+        let config = json!({
+            "program": "$ZED_FILE",
+            "cwd": "$ZED_DIRNAME",
+            "stopOnEntry": stop_on_entry,
+        });
+        let label = if stop_on_entry {
+            format!("AutoIt: Debug {file} (break on first line)")
+        } else {
+            format!("AutoIt: Debug {file}")
+        };
+        Some(DebugScenario {
+            label,
+            adapter: DAP_ADAPTER_NAME.to_string(),
+            build: None,
+            config: config.to_string(),
             tcp_connection: None,
         })
     }

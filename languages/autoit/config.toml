@@ -4,6 +4,11 @@ path_suffixes = ["au3", "a3x"]
 line_comments = ["; "]
 block_comment = ["#cs", "#ce"]
 autoclose_before = ";:.,=}])>"
+# Preferred debug adapter for `.au3`. Zed only runs our `[debug_locators.AutoIt]`
+# over AutoIt tasks when the active buffer's language names a debugger here, so
+# this is what makes the "AutoIt: Debug <file>" entry appear in the new-process
+# modal with no `.zed/debug.json`.
+debuggers = ["AutoIt"]
 brackets = [
     { start = "(", end = ")", close = true, newline = true },
     { start = "[", end = "]", close = true, newline = true },

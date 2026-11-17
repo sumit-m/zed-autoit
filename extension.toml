@@ -28,3 +28,8 @@ language = "AutoIt"
 # AutoIt EULA permits RE). src/lib.rs resolves the binary and config.
 [debug_adapters.AutoIt]
 schema_path = "debug_adapter_schemas/AutoIt.json"
+
+# Debug locator: turns the "AutoIt: Run <file>" task into a launchable debug
+# scenario, so `.au3` files get a debug entry in the new-process modal with no
+# per-project `.zed/debug.json`. src/lib.rs `dap_locator_create_scenario`.
+[debug_locators.AutoIt]
