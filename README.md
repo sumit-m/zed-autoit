@@ -1,78 +1,82 @@
 <h1 align="center">AutoIt for Zed</h1>
 
 <p align="center">
-  <img src="./robot.png" alt="Pixel-art weathered robot holding a magnifying glass and a club — mascot for the AutoIt for Zed extension" width="500">
+  <img src="./robot.png" alt="Pixel-art weathered robot holding a magnifying glass and a club - mascot for the AutoIt for Zed extension" width="500">
 </p>
 
-**First-class editing support for <a href="https://www.autoitscript.com/site/autoit/">AutoIt v3</a> (<code>.au3</code>, <code>.a3x</code>) in the <a href="https://zed.dev">Zed editor</a>** — syntax highlighting, live diagnostics, hover docs for ~3,500 built-in and library functions, outline, go-to-definition, find-references, completion, signature help, inlay hints, code actions, code formatting, semantic highlighting, document highlight, folding, call hierarchy, color swatches, cross-file <code>#include</code> resolution, snippets, and one-keystroke task runners for the AutoIt toolchain.
+First-class support for [AutoIt v3](https://www.autoitscript.com/site/autoit/) (`.au3`, `.a3x`) in the [Zed editor](https://zed.dev): a from-scratch tree-sitter grammar, a native language server, and a full debugger - built from scratch, no third-party LSP wrapped.
+
+> **Platform note:** All language-intelligence and editing features work on **Windows, macOS, and Linux**. Live diagnostics, code formatting, task runners, and debugging use AutoIt's own Windows-only programs, so **those four are Windows-only**; on macOS/Linux they're quietly skipped and everything else works.
 
 ## Features
 
-- **Syntax highlighting** via a from-scratch [tree-sitter grammar](https://github.com/sumit-m/tree-sitter-autoit) — 182 corpus tests, 99.96% pass rate against AutoIt's bundled Examples directory (2,662 files).
-- **Live diagnostics** via the [autoit-lsp](https://github.com/sumit-m/autoit-lsp) language server, which wraps AutoIt's official `Au3Check.exe`. Edits surface red squiggles ~400ms after you stop typing (configurable) without needing to save.
-- **Hover docs** for **3,542 functions** (core builtins + UDF library) from the official AutoIt help — signature, summary, parameter list, return value, and a footer link to the canonical docs page.
-- **Go-to-definition** — jump to where any function, variable, or constant is declared. Works within the current file and across `#include`d files.
-- **Find-references** — locate all usages of the symbol under the cursor, scope-aware (local variables only match within their function). Project-wide: when a folder is open, references in files that `#include` the current one are found too.
-- **Document highlight** — place the cursor on a variable or function and every other occurrence in the file is passively highlighted, distinguishing reads from writes (the left-hand side of an assignment renders as a write).
-- **Call hierarchy** — incoming ("who calls this?") and outgoing ("what does this call?") trees for any function, spanning the `#include` graph and the whole project. Requires Zed 1.19 or newer; open it with the `call_hierarchy: show incoming calls` action (`ctrl-k ctrl-h`, `cmd-k cmd-h` on macOS) and toggle the direction from inside the picker.
-- **Completion** — context-aware popup for variables (`$`), macros (`@`), functions (built-in and user-defined), and symbols from included files. Also completes file paths inside `#include` directives.
-- **Signature help** — parameter popup as you type inside a function call, with the active parameter highlighted. Covers all ~3,542 built-in and UDF library functions plus user-defined functions with their doc-comments. Requires two Zed settings to enable — see [Signature help and inlay hints](#signature-help-and-inlay-hints) below.
-- **Inlay hints** — always-visible parameter name labels on existing call sites (e.g. `flag: 0  title: "Hi"  text: "Hello"`). Works out of the box if inlay hints are enabled in Zed.
-- **Semantic tokens** — LSP-driven highlighting that distinguishes things tree-sitter can't see from syntax alone: user-defined functions vs built-ins, parameters vs locals vs globals, index-recognised constants, and macros. The headline win (UDF vs built-in) renders in most themes; the finer categories are theme-dependent — see [Semantic highlighting](#semantic-highlighting).
-- **Document color** — color swatches next to `0xRRGGBB` literals passed to known color-taking GUI functions (`GUICtrlSetColor`, `_GUICtrlListView_SetTextColor`, etc.), with correct RGB-vs-BGR decoding per function.
-- **Folding ranges** — LSP-computed folds for functions, `#Region` blocks, `If`/`While`/`For`/`Switch`/`Select`/`With` bodies, and multi-line block comments — including `#region` blocks that Zed's built-in folding can't fold. Opt-in; see [Folding](#folding).
-- **Code actions** — quick-fixes on diagnostic squiggles: add a missing `#include <Lib.au3>` for UDF library functions, and fix function-name casing to the canonical form.
-- **Code formatting** — reformat the current file via AutoIt3Wrapper's `/Tidy` mode (fixes indentation, normalises keyword/function casing). Windows-only; requires SciTE4AutoIt3. Trigger with the editor's **Format Document** command.
-- **Document symbols / outline** — functions (with their parameters nested underneath), `Global`/`Const`/`Enum` declarations, and `#Region` blocks containing their contents. Collapsible outline is opt-in; see [Outline](#outline).
-- **Brackets, indentation, outline navigation** — the usual editor affordances.
-- **19 bundled snippets** for `Func`, `If`/`ElseIf`/`Else`, `For`, `While`, `Switch`, `Region`, `MsgBox`, `ConsoleWrite`, hot-keys, etc.
-- **7 task definitions** for run / Au3Check / Aut2Exe compile / Aut2Exe with GUI options / Au3Info / Koda Form Designer / kill running script. Zero-config for standard installer-based AutoIt installations (registry discovery).
+**Language intelligence** (via the [autoit-lsp](https://github.com/sumit-m/autoit-lsp) server)
+- **Hover docs** for **3,542 functions** (core builtins + UDF library) - signature, summary, parameters, return value, and a link to the canonical docs page.
+- **Go-to-definition** and **find-references** - for functions, variables, and constants, within a file and across `#include`d files (project-wide when a folder is open).
+- **Completion** - context-aware for variables (`$`), macros (`@`), builtin and user-defined functions, included symbols, and `#include` paths.
+- **Signature help** - parameter popup with the active argument highlighted (needs two Zed settings - see [Configuration](#configuration)).
+- **Inlay hints** - parameter-name labels on call sites.
+- **Semantic highlighting** - distinguishes user-defined vs builtin functions, parameters vs locals vs globals, constants, and macros (see [Semantic highlighting](#semantic-highlighting)).
+- **Document highlight** - every occurrence of the symbol under the cursor, reads vs writes.
+- **Call hierarchy** - incoming/outgoing call trees across the `#include` graph and project.
+- **Document color** - swatches next to `0xRRGGBB` literals in color-taking GUI calls.
+- **Document symbols / outline** - functions, parameters, `Global`/`Const`/`Enum`, and `#Region` blocks (see [Outline](#outline)).
+- **Code actions** - add a missing `#include <Lib.au3>`; fix function-name casing.
+- **Live diagnostics** *(Windows)* - uses AutoIt's official checker (Au3Check); red squiggles ~400ms after you stop typing, no save needed.
+- **Code formatting** *(Windows)* - tidy up indentation and casing (see [Code formatting](#code-formatting)).
 
-## Feature Matrix
+**Debugging** *(Windows)* - a full debugger: breakpoints, stepping, call stack, rich variable inspection, and expression evaluation. See [Debugging](#debugging).
 
-| Feature | Windows | macOS | Linux |
-|---|:---:|:---:|:---:|
-| Syntax highlighting | ✅ | ✅ | ✅ |
-| Hover docs | ✅ | ✅ | ✅ |
-| Go-to-definition | ✅ | ✅ | ✅ |
-| Find-references | ✅ | ✅ | ✅ |
-| Completion | ✅ | ✅ | ✅ |
-| Signature help | ✅ | ✅ | ✅ |
-| Inlay hints | ✅ | ✅ | ✅ |
-| Document symbols / outline | ✅ | ✅ | ✅ |
-| Document highlight | ✅ | ✅ | ✅ |
-| Folding ranges | ✅ | ✅ | ✅ |
-| Call hierarchy | ✅ | ✅ | ✅ |
-| Semantic tokens | ✅ | ✅ | ✅ |
-| Document color | ✅ | ✅ | ✅ |
-| Code actions | ✅ | ✅ | ✅ |
-| Snippets | ✅ | ✅ | ✅ |
-| Live diagnostics (Au3Check) ‡ | ✅ | ❌ | ❌ |
-| Code formatting (Tidy) ‡ | ✅ | ❌ | ❌ |
-| Task runners ‡ | ✅ | ❌ | ❌ |
+**Editing**
+- **Syntax highlighting** via a from-scratch [tree-sitter grammar](https://github.com/sumit-m/tree-sitter-autoit) - 182 corpus tests, 99.96% pass against AutoIt's bundled Examples (2,662 files).
+- **Folding** for functions, `#Region` blocks, control-flow bodies, and block comments - including `#region` blocks Zed's built-in folding can't (see [Folding](#folding)).
+- **Brackets, indentation, outline navigation**, and **19 bundled snippets** (`Func`, `If`, `For`, `While`, `Switch`, `Region`, `MsgBox`, hot-keys, …).
 
-‡ The Windows-only rows invoke AutoIt's official `.exe` binaries (`Au3Check.exe`, `AutoIt3.exe`, `Aut2Exe.exe`), which AutoIt ships for Windows only. On macOS/Linux these features are silently disabled; everything else works.
+**Tasks** *(Windows)* - 7 one-keystroke run tasks for AutoIt scripts (run, Au3Check, compile, Au3Info, Koda, kill). See [Tasks](#tasks).
 
 ## Requirements
 
-- **Zed** 0.180 or later (uses `schema_version = 1`).
-- **Any OS** — the extension and language server build and run on Windows, Linux, and macOS. Syntax highlighting, outline, hover docs, go-to-definition, find-references, completion, and snippets work everywhere.
-- **Windows + AutoIt v3 installed** if you want live diagnostics, code formatting, or the bundled tasks. These rely on AutoIt's Windows-only binaries (`Au3Check.exe`, `AutoIt3.exe`, `Aut2Exe.exe`). AutoIt install can be:
-  - **Default installer** (`C:\Program Files (x86)\AutoIt3\`) — fully zero-config.
-  - **Custom installer location** — fully zero-config, the registry tells us where.
-  - **Portable / unzipped** at a non-default path — set `au3checkPath` in your Zed settings (see [Configuration](#configuration)).
-- **SciTE4AutoIt3** (the full SciTE bundle from autoitscript.com) if you want code formatting. It provides `AutoIt3Wrapper.au3` and `Tidy.exe`, which the formatter invokes. Standard SciTE4AutoIt3 installs to `C:\Program Files (x86)\AutoIt3\SciTE\` and are discovered automatically.
-- On Linux/macOS the LSP starts cleanly and serves hover, outline, go-to-definition, find-references, completion, semantic tokens, folding, document highlight, document color, and code actions; diagnostics and formatting are silently disabled. Task definitions are still installed but won't run since they invoke `*.exe` binaries.
+- **Zed** 1.19 or later.
+- **Any OS** for the grammar + language-intelligence features.
+- **Windows + AutoIt v3 installed** for diagnostics, formatting, tasks, and debugging - these use AutoIt's Windows-only programs. A normal installer setup works with no configuration; a **portable / unzipped** install at a non-standard path needs `au3checkPath` set (see [Configuration](#configuration)).
+- **SciTE4AutoIt3** (the full SciTE bundle) for code formatting - found automatically once installed.
 
 ## Installation
 
-Open Zed → command palette (`cmd-shift-p` / `ctrl-shift-p`) → `extensions` → search **AutoIt** → install.
+Open Zed → command palette (`cmd-shift-p` / `ctrl-shift-p`) → `extensions` → search **AutoIt** → install. For a normal AutoIt install, that's it - everything is found automatically.
 
-That's it for installer-based AutoIt setups. The Au3Check path is discovered automatically via the Windows registry.
+## Debugging
+
+A full debugger for `.au3` scripts - breakpoints, stepping, variable inspection, and expression evaluation, inside Zed. **Windows-only**, and targets 32-bit AutoIt3.exe **3.3.18.0**.
+
+**Capabilities**
+- **Breakpoints** - line breakpoints plus **conditional** (`$i > 100`), **hit-count** (`5`, `>5`, `%3`), and **logpoints** (`{expr}` interpolation - logs instead of stopping).
+- **Data breakpoints** - break whenever a variable's value changes, wherever the write happens.
+- **Stepping** - step over / into / out of, with an accurate current line.
+- **Call stack** - per-frame function and line across multiple `#include` files; select a frame to inspect its scope.
+- **Variables** - Locals and Globals per frame, with rich rendering of every AutoIt type: numbers, strings, booleans, multi-dimensional arrays, maps, `DllStruct` fields, COM objects (labelled by ProgID, expandable to their members), function references, pointers, and binary.
+- **Evaluate / watch** - any AutoIt expression in the selected frame's scope; array/map/object results expand.
+- **Set variable** - edit scalar values live.
+- **Exception breakpoints** - a **Runtime errors** filter (on by default) and a **COM errors** filter (off by default, surfaces `$oError`).
+- **Console** - `ConsoleWrite` and stderr stream to the Debug Console.
+
+**Getting started**
+
+Open a `.au3` file and press `F4` (or the **+** in the debug panel) → **Debug** tab. Two entries appear with no configuration needed:
+
+- **AutoIt: Debug** *filename* - run under the debugger.
+- **AutoIt: Debug** *filename* **(break on first line)** - stop on the first statement.
+
+Set breakpoints by clicking the gutter, then launch. The debugger is downloaded automatically the first time you start a session, and no `.zed/debug.json` is required.
+
+**Requirements & limitations**
+- Windows, with AutoIt v3 **3.3.18.0** installed (other versions aren't supported).
+- A recent version of Zed (one with debugger support).
+- **Launch-only** for now - attaching to a running script isn't supported yet.
 
 ## Configuration
 
-All settings live under `lsp.autoit-lsp.settings` in your `settings.json` (`%APPDATA%\Zed\settings.json` user-wide, or `.zed/settings.json` per-workspace).
+Language-server settings live under `lsp.autoit-lsp.settings` in your `settings.json` (`%APPDATA%\Zed\settings.json`, or `.zed/settings.json` per-workspace):
 
 ```json
 {
@@ -90,120 +94,87 @@ All settings live under `lsp.autoit-lsp.settings` in your `settings.json` (`%APP
 
 | Setting | Default | Description |
 |---|---|---|
-| `au3checkPath` | (registry discovery) | Absolute path to `Au3Check.exe`. Needed only for portable / unzipped AutoIt installs at non-default locations. If set to a non-existent file, the server logs a warning and falls back to registry discovery — so a stale setting doesn't break the LSP after you install AutoIt normally. |
-| `debounceMs` | `400` | Milliseconds to wait after the last keystroke before re-linting. Clamped to `[50, 5000]`. The first edit after open or save lints immediately regardless. |
-| `au3checkExtraArgs` | `""` | Extra flags appended verbatim to the `Au3Check.exe` command line — type them exactly as you would on a command line. Quote-aware tokenization respects `"double quotes"`, so a spaced path like `-I "C:\My Includes"` works as written. Use it to enable warning levels (`-w 1 -w 2 …`) or the strict undeclared-variable check (`-d`). Run `Au3Check.exe -h` for the full flag list. No validation is done — a flag that breaks Au3Check's output format is on you. Changes take effect immediately (open files re-lint on settings change). |
+| `au3checkPath` | (auto) | Absolute path to `Au3Check.exe`. Needed only for portable installs at non-standard locations. If the path doesn't exist, it's ignored and AutoIt is found automatically. |
+| `debounceMs` | `400` | Milliseconds after the last keystroke before re-linting. Clamped to `[50, 5000]`. The first edit after open/save lints immediately. |
+| `au3checkExtraArgs` | `""` | Flags appended verbatim to `Au3Check.exe` (quote-aware, so `-I "C:\My Includes"` works). Use for warning levels (`-w 1 …`) or the strict undeclared-variable check (`-d`). Run `Au3Check.exe -h` for the list. Open files re-lint on change. |
 
 ### Signature help and inlay hints
 
-These features are served by the language server but controlled by Zed's own editor settings (not under `lsp.autoit-lsp`).
-
-**Signature help** is disabled by default in Zed. Enable it by adding these two lines to your `settings.json`:
+Served by the LSP but controlled by Zed's own editor settings. **Signature help** is off by default - enable with:
 
 ```json
-{
-  "auto_signature_help": true,
-  "show_signature_help_after_edits": true
-}
+{ "auto_signature_help": true, "show_signature_help_after_edits": true }
 ```
 
-With these enabled, the parameter popup appears automatically when your cursor enters a function call's argument list and stays open as you type. You can also trigger it manually at any time with **Ctrl+I** (Windows/Linux) or **Cmd+I** (macOS) — this works regardless of the settings above.
-
-**Inlay hints** (parameter name labels on call sites) are controlled by Zed's `inlay_hints` setting, which defaults to `enabled: true` in recent Zed releases. If you don't see them, check:
-
-```json
-{
-  "inlay_hints": {
-    "enabled": true
-  }
-}
-```
+(Or trigger manually anytime with **Ctrl+I** / **Cmd+I**.) **Inlay hints** follow Zed's `inlay_hints.enabled`, which is on by default in recent releases.
 
 ### Code formatting
 
-Code formatting uses AutoIt3Wrapper's `/Tidy` mode to fix indentation, normalise keyword and function casing, and clean up spacing. It is automatically available when [SciTE4AutoIt3](https://www.autoitscript.com/site/autoit-script-editor/downloads/) is installed alongside AutoIt (the LSP detects it via the Windows registry). No configuration is needed.
+Tidies up indentation and casing in the current file. Available automatically once [SciTE4AutoIt3](https://www.autoitscript.com/site/autoit-script-editor/downloads/) is installed.
 
-Trigger formatting with Zed's standard **Format Document** command (`alt-shift-f` on Windows/Linux, `option-shift-f` on macOS), or via the command palette: `editor: format`.
+Zed formats on save by default. You can also trigger it manually with **Format Document** (`alt-shift-f` / `option-shift-f`). To turn off format-on-save for AutoIt:
 
-The `"Format Document"` option only appears in the command palette when the LSP has detected all three required binaries (`AutoIt3.exe`, `AutoIt3Wrapper.au3`, `Tidy.exe`). If formatting does not appear, confirm that SciTE4AutoIt3 is installed.
+```json
+{ "languages": { "AutoIt": { "format_on_save": "off" } } }
+```
 
 ### Folding
 
-The language server provides folding ranges for functions, `#Region` blocks, `If`/`While`/`For`/`Switch`/`Select`/`With` bodies, and multi-line block comments. Using these requires opting in via a Zed per-language setting — otherwise Zed uses its own indentation-based folding, which (notably) can't fold `#region` blocks:
+LSP folds for functions, `#Region` blocks, control-flow bodies, and block comments - opt in (otherwise Zed's indentation folding can't fold `#region`):
 
 ```json
-{
-  "languages": {
-    "AutoIt": {
-      "document_folding_ranges": "on"
-    }
-  }
-}
+{ "languages": { "AutoIt": { "document_folding_ranges": "on" } } }
 ```
-
-With `document_folding_ranges` set to `"on"`, the fold arrows in the gutter come from the LSP, and `#region … #endregion` blocks fold like everything else.
 
 ### Outline
 
-By default Zed builds the outline panel, outline picker, and breadcrumbs from tree-sitter, which lists functions and regions only. To use the language server's richer symbol tree instead — top-level variables and constants, function parameters nested under their function, and region contents nested under the region, all collapsible — opt in per language:
+To use the LSP's richer symbol tree (top-level variables/constants, parameters nested under functions, region contents nested, all collapsible) instead of the tree-sitter default:
 
 ```json
-{
-  "languages": {
-    "AutoIt": {
-      "document_symbols": "on"
-    }
-  }
-}
+{ "languages": { "AutoIt": { "document_symbols": "on" } } }
 ```
 
 ### Semantic highlighting
 
-The language server emits semantic tokens that classify identifiers more precisely than syntax alone can — user-defined functions vs built-ins, parameters vs local vs global variables, index-recognised constants, and macros. The most visible effect is that your own functions render differently from built-in/library functions (e.g. `MyHelper` vs `_ArrayAdd`), which most themes color out of the box.
-
-The finer distinctions (parameter vs variable, constant, macro) are **theme-dependent**: a theme has to define styles for the corresponding semantic token types/modifiers to color them, and many themes don't — in that case Zed falls back to the tree-sitter highlighting, with no loss compared to before. This is the same theme-dependency that applies to semantic tokens for any language in Zed.
+Classifies identifiers more precisely than syntax alone - most visibly, your own functions render differently from builtins (e.g. `MyHelper` vs `_ArrayAdd`), which most themes color out of the box. Finer distinctions (parameter vs variable, constant, macro) are **theme-dependent**: themes that don't style them simply fall back to the normal highlighting, with no regression.
 
 ## Tasks
 
-All tasks scope to AutoIt files only and show up in the Command Palette under **task: spawn**. AutoIt's install directory is discovered at run-time from the Windows registry, so no editing is needed for standard installs.
+All tasks scope to AutoIt files and appear in the Command Palette under **task: spawn**. AutoIt is found automatically - no editing needed for standard installs.
 
 | Task | What it does |
 |---|---|
-| **AutoIt: Run** *filename* | Runs the script, streaming `ConsoleWrite()` output to the terminal in real time. |
-| **AutoIt: Check** *filename* **(Au3Check)** | Lints the file with the official `Au3Check.exe` — preview of what the LSP shows as you edit. |
-| **AutoIt: Compile** *filename* **(Aut2Exe)** | Direct compile to a standalone Windows binary with defaults. |
-| **AutoIt: Compile** *filename* **with Options (AutoIt3Wrapper GUI)** | Launches the SciTE-bundled `AutoIt3Wrapper.au3` with `/ShowGui` so you pick icon / version info / console mode before compile. |
+| **AutoIt: Run** *filename* | Runs the script, streaming `ConsoleWrite()` output to the terminal. |
+| **AutoIt: Check** *filename* **(Au3Check)** | Lints with the official `Au3Check.exe`. |
+| **AutoIt: Compile** *filename* **(Aut2Exe)** | Direct compile to a standalone Windows binary. |
+| **AutoIt: Compile** *filename* **with Options (AutoIt3Wrapper GUI)** | `/ShowGui` to pick icon / version info / console mode before compile. |
 | **AutoIt: Launch Au3Info** | The window-info inspector GUI. |
-| **AutoIt: Launch Koda Form Designer** | The drag-and-drop GUI builder bundled with SciTE4AutoIt3. |
-| **AutoIt: Kill** *filename* | SciTE-equivalent of Ctrl+Break — terminates the `AutoIt3.exe` process running the current file. |
+| **AutoIt: Launch Koda Form Designer** | The drag-and-drop GUI builder. |
+| **AutoIt: Kill** *filename* | Terminates the `AutoIt3.exe` process running the current file. |
 
 ## Limitations
 
-### Permanent constraints
-
-- **Diagnostics, code formatting, and tasks are Windows-only.** They invoke AutoIt's official binaries (`Au3Check.exe`, `AutoIt3.exe`, `Aut2Exe.exe`), which AutoIt itself only ships for Windows. Everything else — syntax, outline, hover, go-to-definition, find-references, completion, code actions, semantic tokens, folding, document color, and snippets — works on Linux and macOS too.
-- **No color picker** (Zed limitation — [zed-industries/zed#52208](https://github.com/zed-industries/zed/issues/52208)). Color swatches render next to `0x…` literals, but clicking one doesn't open an editable picker yet. The server already answers `colorPresentation`, so the picker will work as soon as Zed ships one.
-- **Snippets fire inside strings/comments** (Zed limitation — the extension's `overrides.scm` correctly identifies string/comment scopes and suppresses word/LSP completions there, but Zed's snippet completions ignore the scope under the cursor). The existing override blocks will start working automatically once Zed honors them for snippets.
+- **No color picker** (Zed limitation - [zed#52208](https://github.com/zed-industries/zed/issues/52208)). Swatches render next to `0x…` literals, but clicking one doesn't open an editable picker yet - it'll work once Zed ships one.
+- **Snippets can fire inside strings/comments** (Zed limitation). A snippet suggestion may pop up where it shouldn't; it resolves once Zed respects scope for snippets.
 
 ## Troubleshooting
 
-**Diagnostics don't appear.** Check that AutoIt is installed and `Au3Check.exe` exists. If you have a portable / non-installer AutoIt, set `au3checkPath` (see [Configuration](#configuration)). The server logs `Au3Check.exe not found in registry, default path, or initializationOptions.au3checkPath — diagnostics disabled` to stderr if discovery fails.
+**Diagnostics don't appear.** Confirm AutoIt is installed; for portable installs, set `au3checkPath` (see [Configuration](#configuration)). If AutoIt can't be found, diagnostics are disabled.
 
-**Hover shows nothing on a function I defined myself.** If you're hovering a call that's defined in the same file or an `#include`d file, confirm the definition uses the standard `Func Name(...)` syntax and that the file has been saved (the index is built from the on-disk content). The built-in catalog covers ~3,542 documented AutoIt builtins and UDF library functions; user-defined functions show a signature popup once indexed. Macros (`@CRLF`, `@ScriptDir`, etc.) don't have hover — they're covered by completion detail strings instead.
+**Hover shows nothing on a function I defined.** Confirm it uses standard `Func Name(...)` syntax and the file is saved. Macros (`@CRLF`, …) are covered by completion detail, not hover.
 
-**Tasks fail with `'x86' is not recognized` or similar PowerShell errors.** Make sure Zed's default shell is PowerShell, not `cmd.exe` or bash. The tasks use PowerShell's `&` call operator and the registry-lookup pattern; running them through a different shell needs a workspace `tasks.json` override with your preferred invocation.
+**Tasks fail with `'x86' is not recognized` or similar.** Make sure Zed's default shell is PowerShell, not `cmd.exe` or bash. Override in a workspace `tasks.json` if you use another shell.
 
-**The squiggle lands on `)` instead of the function name.** Should be fixed in v0.3.0 — please [file an issue](https://github.com/sumit-m/zed-autoit/issues) with the source line and the message Au3Check produced.
+**"Format Document" doesn't appear.** Install the full [SciTE4AutoIt3](https://www.autoitscript.com/site/autoit-script-editor/downloads/) bundle (not just base AutoIt3), then reload Zed. A portable SciTE install at a custom path isn't currently supported for formatting.
 
-**"Format Document" doesn't appear / formatting does nothing.** The formatter requires [SciTE4AutoIt3](https://www.autoitscript.com/site/autoit-script-editor/downloads/) — the full SciTE bundle, not just the base AutoIt3 installer. Install it, then reload Zed (the LSP discovers the binaries at startup). If SciTE4AutoIt3 is installed at a non-default path, the LSP uses the Windows registry to locate it; a portable install at a custom path is not currently supported for formatting.
+**Debugging doesn't start.** Confirm you're on Windows with AutoIt **3.3.18.0** installed, and that you're on a recent version of Zed.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT - see [LICENSE](LICENSE).
 
 ## Acknowledgments
 
-- The Au3Check invocation pattern and stdout-parsing regex are adapted from [loganch/AutoIt-VSCode](https://github.com/loganch/AutoIt-VSCode) (MIT). Their prior art validated the wrapping approach.
-- Builtin function metadata is derived from the official AutoIt v3 documentation at <https://www.autoitscript.com/autoit3/docs/> — only structured fields (name, signature, parameters, summary, return value) are extracted, not the full prose.
-- The tree-sitter grammar lives in a sibling repo: [tree-sitter-autoit](https://github.com/sumit-m/tree-sitter-autoit).
-- The language server lives in a sibling repo: [autoit-lsp](https://github.com/sumit-m/autoit-lsp).
+- The Au3Check invocation pattern and stdout-parsing regex are adapted from [loganch/AutoIt-VSCode](https://github.com/loganch/AutoIt-VSCode) (MIT).
+- Builtin function metadata is derived from the official [AutoIt v3 documentation](https://www.autoitscript.com/autoit3/docs/) - only structured fields (name, signature, parameters, summary, return value), not the prose.
+- Sibling repos: [tree-sitter-autoit](https://github.com/sumit-m/tree-sitter-autoit) (grammar), [autoit-lsp](https://github.com/sumit-m/autoit-lsp) (language server), [autoit-dap](https://github.com/sumit-m/autoit-dap) (debug adapter).
