@@ -39,3 +39,6 @@ samples/*
 
 # internal dev docs (local-only)
 .docs/
+
+# scratch space for doc drafts and other throwaway working files
+.scratch/
