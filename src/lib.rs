@@ -68,16 +68,37 @@ const CHECK_TASK_LABEL_PREFIX: &str = "AutoIt: Check ";
 /// so the scenario label shows the bare filename.
 const CHECK_TASK_LABEL_SUFFIX: &str = " (Au3Check)";
 
-/// The debug-adapter executable. Resolved on PATH (dev / power users); the
-/// injected agent DLL (`autoit_dbg_agent.dll`) must sit beside it. GitHub-release
-/// auto-download lands once the first `autoit-dap` release is cut.
+/// The debug-adapter executable. Resolved on PATH first (dev / power users),
+/// otherwise auto-downloaded from the latest `autoit-dap` release. Either way
+/// the adapter loads its sibling files (`autoit_dbg_agent.dll`,
+/// `autoit_dbg_agent64.dll`, `autoit-dap-inject64.exe`) from its own directory,
+/// so they must stay together.
 const DAP_BINARY_NAME: &str = "autoit-dap";
 
+/// GitHub repo the debugger bundle is downloaded from. Windows-only.
+const DAP_REPO: &str = "sumit-m/autoit-dap";
+
+/// Release asset the extension downloads: a zip of the adapter + both agent
+/// DLLs + the x64 injector, extracted flat into the version directory. The name
+/// is fixed by `sumit-m/autoit-dap/.github/workflows/release.yml`.
+const DAP_ASSET_NAME: &str = "autoit-dap-windows.zip";
+
+/// The four files the bundle must contain; the adapter needs all of them side
+/// by side. Used to verify a download landed completely.
+const DAP_BUNDLE_FILES: [&str; 4] = [
+    "autoit-dap.exe",
+    "autoit_dbg_agent.dll",
+    "autoit_dbg_agent64.dll",
+    "autoit-dap-inject64.exe",
+];
+
 struct AutoItExtension {
-    /// Cached binary path from the last successful resolution. `None` until
+    /// Cached LSP binary path from the last successful resolution. `None` until
     /// the extension instance has resolved at least once. Stored as a plain
     /// path string (Zed's WASI sandbox uses string paths throughout).
     cached_binary_path: Option<String>,
+    /// Cached debug-adapter path, same idea as `cached_binary_path`.
+    cached_dap_path: Option<String>,
 }
 
 /// Per-platform release-asset spec derived from `zed::current_platform()`.
@@ -189,7 +210,7 @@ impl AutoItExtension {
             .unwrap_or(false)
         {
             self.cached_binary_path = Some(binary_path.clone());
-            cleanup_orphan_versions(&version_dir);
+            cleanup_orphan_versions("autoit-lsp-", &version_dir);
             return Ok(binary_path);
         }
 
@@ -238,7 +259,7 @@ impl AutoItExtension {
         })?;
 
         self.cached_binary_path = Some(binary_path.clone());
-        cleanup_orphan_versions(&version_dir);
+        cleanup_orphan_versions("autoit-lsp-", &version_dir);
         zed::set_language_server_installation_status(
             lsp_id,
             &LanguageServerInstallationStatus::None,
@@ -246,35 +267,121 @@ impl AutoItExtension {
         Ok(binary_path)
     }
 
-    /// Resolve the `autoit-dap` debug-adapter executable: an explicit
-    /// user-provided path, else `$PATH`. (GitHub-release auto-download will be
-    /// added with the first `autoit-dap` release, mirroring the LSP path.)
+    /// Resolve the `autoit-dap` debug-adapter executable. Priority mirrors the
+    /// LSP: an explicit user-provided path, then `$PATH` (dev / power users),
+    /// then the auto-downloaded release bundle. The adapter loads its sibling
+    /// files from its own directory, so the bundle keeps all four together.
     fn dap_binary_path(
-        &self,
+        &mut self,
         user_path: Option<String>,
         worktree: &Worktree,
     ) -> Result<String> {
+        // Tier 1: explicit override.
         if let Some(p) = user_path {
             return Ok(p);
         }
-        worktree
+        // Tier 2: $PATH. The injected agent DLLs + inject64 must sit beside it.
+        if let Some(p) = worktree
             .which(DAP_BINARY_NAME)
             .or_else(|| worktree.which(&format!("{DAP_BINARY_NAME}.exe")))
+        {
+            return Ok(p);
+        }
+
+        // The debugger injects into the Windows AutoIt3.exe interpreter — it
+        // doesn't exist on other platforms.
+        let (os, _arch) = zed::current_platform();
+        if !matches!(os, Os::Windows) {
+            return Err(
+                "The AutoIt debugger is Windows-only (it attaches to AutoIt3.exe).".into(),
+            );
+        }
+
+        // Tier 3: in-process cache from an earlier resolution this session.
+        if let Some(p) = self.cached_dap_path.as_ref() {
+            if fs::metadata(p).map(|m| m.is_file()).unwrap_or(false) {
+                return absolute_in_workdir(p);
+            }
+        }
+
+        // Tier 4: download the latest release bundle and extract it flat into a
+        // version-keyed directory.
+        let release = zed::latest_github_release(
+            DAP_REPO,
+            GithubReleaseOptions {
+                require_assets: true,
+                pre_release: false,
+            },
+        )
+        .map_err(|e| format!("failed to fetch latest autoit-dap release: {e}"))?;
+
+        let version = release.version.trim_start_matches('v');
+        let version_dir = format!("autoit-dap-{version}");
+        let binary_path = format!("{version_dir}/{DAP_BINARY_NAME}.exe");
+
+        // Already downloaded this version on a previous launch?
+        if fs::metadata(&binary_path)
+            .map(|m| m.is_file())
+            .unwrap_or(false)
+        {
+            self.cached_dap_path = Some(binary_path.clone());
+            cleanup_orphan_versions("autoit-dap-", &version_dir);
+            return absolute_in_workdir(&binary_path);
+        }
+
+        let asset = release
+            .assets
+            .iter()
+            .find(|a| a.name == DAP_ASSET_NAME)
             .ok_or_else(|| {
                 format!(
-                    "`{DAP_BINARY_NAME}` not found on PATH. Build it (`cargo build --release` \
-                     in the autoit-dap workspace) and put `{DAP_BINARY_NAME}.exe` together with \
-                     `autoit_dbg_agent.dll` on your PATH (e.g. in ~/.cargo/bin)."
+                    "release {} doesn't have a `{DAP_ASSET_NAME}` asset — open an \
+                     issue at https://github.com/sumit-m/autoit-dap/issues if this \
+                     persists.",
+                    release.version
                 )
-            })
+            })?;
+
+        zed::download_file(&asset.download_url, &version_dir, DownloadedFileType::Zip)
+            .map_err(|e| format!("failed to download {DAP_ASSET_NAME}: {e}"))?;
+
+        // The adapter reads its agents + injector from this directory at launch,
+        // so a partial extraction would fail confusingly later — verify all four
+        // files are present now.
+        for f in DAP_BUNDLE_FILES {
+            let p = format!("{version_dir}/{f}");
+            if !fs::metadata(&p).map(|m| m.is_file()).unwrap_or(false) {
+                return Err(format!(
+                    "downloaded {DAP_ASSET_NAME} but `{p}` is missing — the \
+                     release-bundle layout may have changed."
+                ));
+            }
+        }
+
+        zed::make_file_executable(&binary_path)
+            .map_err(|e| format!("failed to mark {binary_path} executable: {e}"))?;
+
+        self.cached_dap_path = Some(binary_path.clone());
+        cleanup_orphan_versions("autoit-dap-", &version_dir);
+        absolute_in_workdir(&binary_path)
     }
 }
 
-/// Remove sibling `autoit-lsp-*` directories that don't match the current
-/// version. Run on every binary resolution so disk usage stays bounded
-/// after extension updates. Best-effort: errors are ignored — failing to
-/// clean an old version directory shouldn't break the LSP launch.
-fn cleanup_orphan_versions(keep: &str) {
+/// Remove sibling `<prefix>*` version directories that don't match the current
+/// one (`keep`). Run on every binary resolution so disk usage stays bounded
+/// after extension updates. Best-effort: errors are ignored — failing to clean
+/// an old version directory shouldn't break launch.
+/// Turn a path relative to the extension's working directory into an absolute
+/// one. The LSP can return a relative command (Zed resolves it against the
+/// extension dir), but a debug adapter is spawned from a different cwd, so its
+/// command must be absolute.
+fn absolute_in_workdir(rel: &str) -> Result<String> {
+    std::env::current_dir()
+        .map(|d| d.join(rel).to_string_lossy().into_owned())
+        .map_err(|e| format!("failed to resolve the extension working directory: {e}"))
+}
+
+fn cleanup_orphan_versions(prefix: &str, keep: &str) {
     let entries = match fs::read_dir(".") {
         Ok(e) => e,
         Err(_) => return,
@@ -282,7 +389,7 @@ fn cleanup_orphan_versions(keep: &str) {
     for entry in entries.flatten() {
         let name = entry.file_name();
         let name_str = name.to_string_lossy();
-        if !name_str.starts_with("autoit-lsp-") {
+        if !name_str.starts_with(prefix) {
             continue;
         }
         if name_str.as_ref() == keep {
@@ -302,6 +409,7 @@ impl zed::Extension for AutoItExtension {
     fn new() -> Self {
         Self {
             cached_binary_path: None,
+            cached_dap_path: None,
         }
     }
 
