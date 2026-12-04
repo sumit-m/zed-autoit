@@ -47,7 +47,7 @@ Open Zed → command palette (`cmd-shift-p` / `ctrl-shift-p`) → `extensions` �
 
 ## Debugging
 
-A full debugger for `.au3` scripts - breakpoints, stepping, variable inspection, and expression evaluation, inside Zed. **Windows-only**, and targets 32-bit AutoIt3.exe **3.3.18.0**.
+A full debugger for `.au3` scripts - breakpoints, stepping, variable inspection, and expression evaluation, inside Zed. **Windows-only**, supporting both 32-bit and 64-bit AutoIt3.exe **3.3.18.0**.
 
 **Capabilities**
 - **Breakpoints** - line breakpoints plus **conditional** (`$i > 100`), **hit-count** (`5`, `>5`, `%3`), and **logpoints** (`{expr}` interpolation - logs instead of stopping).
@@ -69,8 +69,18 @@ Open a `.au3` file and press `F4` (or the **+** in the debug panel) → **Debug*
 
 Set breakpoints by clicking the gutter, then launch. The debugger is downloaded automatically the first time you start a session, and no `.zed/debug.json` is required.
 
+**32-bit vs 64-bit**
+
+The debugger matches the interpreter your script runs under. A script is debugged as **64-bit** when it carries the standard AutoIt3Wrapper directive on its own line (anywhere in the file):
+
+```autoit
+#AutoIt3Wrapper_UseX64=y
+```
+
+Without it (or with `=n`), the script is debugged as 32-bit.
+
 **Requirements & limitations**
-- Windows, with AutoIt v3 **3.3.18.0** installed (other versions aren't supported).
+- Windows, with AutoIt v3 **3.3.18.0** installed - both the 32-bit and 64-bit interpreters are supported; other AutoIt versions aren't.
 - A recent version of Zed (one with debugger support).
 - **Launch-only** for now - attaching to a running script isn't supported yet.
 
