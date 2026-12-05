@@ -4,7 +4,7 @@
   <img src="./robot.png" alt="Pixel-art weathered robot holding a magnifying glass and a club - mascot for the AutoIt for Zed extension" width="500">
 </p>
 
-First-class support for [AutoIt v3](https://www.autoitscript.com/site/autoit/) (`.au3`, `.a3x`) in the [Zed editor](https://zed.dev): a from-scratch tree-sitter grammar, a native language server, and a full debugger - built from scratch, no third-party LSP wrapped.
+First-class support for [AutoIt v3](https://www.autoitscript.com/site/autoit/) (`.au3`, `.a3x`) in the [Zed editor](https://zed.dev): accurate syntax highlighting, native language server, and a fully functional debugger - built from scratch, no third-party LSP wrapped.
 
 > **Platform note:** All language-intelligence and editing features work on **Windows, macOS, and Linux**. Live diagnostics, code formatting, task runners, and debugging use AutoIt's own Windows-only programs, so **those four are Windows-only**; on macOS/Linux they're quietly skipped and everything else works.
 
